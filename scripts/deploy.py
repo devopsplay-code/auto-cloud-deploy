@@ -21,14 +21,14 @@ print("🔍 Fetching EC2 Public IP...")
 output = subprocess.check_output(["terraform", "output", "-json"], cwd=terraform_dir)
 output_str = output.decode("utf-8").strip()
 
-# Ensure valid JSON
-if not output_str.startswith("{"):
-    idx = output_str.find("{")
-    if idx == -1:
-        raise Exception("Terraform output is not valid JSON")
-    output_str = output_str[idx:]
+# Extract JSON only (ignore extra logs)
+start_idx = output_str.find("{")
+end_idx = output_str.rfind("}") + 1
+if start_idx == -1 or end_idx == -1:
+    raise Exception("Terraform output is not valid JSON")
+json_str = output_str[start_idx:end_idx]
 
-data = json.loads(output_str)
+data = json.loads(json_str)
 ec2_ip = data["instance_public_ip"]["value"]
 print(f"✅ EC2 Instance IP: {ec2_ip}")
 
@@ -59,7 +59,7 @@ build_dir = os.path.join(app_dir, "build")
 # 6️⃣ Upload React build to EC2
 print("📦 Uploading React build to EC2...")
 
-# Remove old files
+# Remove old files on EC2
 subprocess.run([
     "ssh", "-o", "StrictHostKeyChecking=no",
     "-i", key_path, f"{user}@{ec2_ip}", f"sudo rm -rf {remote_path}*"
