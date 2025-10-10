@@ -1,52 +1,22 @@
-name: Deploy AWS Web app
+name: Deploy AWS Web App
 
 on:
-    push:
-        branches:
-            - main
+  push:
+    branches:
+      - main
 
 jobs:
-    deploy:
-        runs-on: ubuntu-latest
-        steps:
-          - name: Checkout code
-            uses: actions/checkout@v3
+  deploy:
+    runs-on: ubuntu-latest
 
-          - name: Set up Python
-            uses: actions/setup-python@v4
-            with:
-                python-version: '3.9'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
 
-          - name: Set up Node.js
-            uses: actions/setup-node@v3
-            with:
-                node-version: '18'
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
 
-          - name: Install dependencies
-            run: | 
-              cd app
-              npm install
-
-          - name: Run React Build
-            run: |
-              cd app
-              npm run build
-
-          - name: Terraform init
-            run: |
-              cd terraform
-              terraform init
-
-          - name: Terraform plan
-            run: |
-              cd terraform
-              terraform plan
-
-          - name: Terraform apply
-            run: |
-              cd terraform
-              terraform apply -auto-approve
-
-          - name: Run Python Deploy Script
-            run: |
-              python3 scripts/deploy.py
+      - name: Run Deploy Script
+        run: python3 scripts/deploy.py
