@@ -2,15 +2,14 @@ import subprocess
 import json
 import time
 import os
-import shutil
 
 # Paths
 terraform_dir = "../terraform" if os.path.basename(os.getcwd()) == "scripts" else "terraform"
 app_dir = "../app" if os.path.basename(os.getcwd()) == "scripts" else "app"
-key_path = "../aws_auto.pem"   # one level up
+key_path = "../aws_auto.pem"   # PEM key
 setup_script = "setup.sh"      # inside scripts/
-user = "ubuntu"                # default user for Ubuntu AMIs
-remote_path = "/var/www/html/"  # Where React app will be deployed on EC2
+user = "ubuntu"                # default Ubuntu user
+remote_path = "/var/www/html/"  # Deploy React app here
 
 # 1️⃣ Terraform init & apply
 print("🚀 Running Terraform...")
@@ -20,7 +19,10 @@ subprocess.run(["terraform", "apply", "-auto-approve"], cwd=terraform_dir, check
 # 2️⃣ Fetch EC2 Public IP
 print("🔍 Fetching EC2 Public IP...")
 output = subprocess.check_output(["terraform", "output", "-json"], cwd=terraform_dir)
-data = json.loads(output)
+output_str = output.decode("utf-8").strip()
+if not output_str:
+    raise Exception("Terraform output is empty. Cannot fetch EC2 IP.")
+data = json.loads(output_str)
 ec2_ip = data["instance_public_ip"]["value"]
 print(f"✅ EC2 Instance IP: {ec2_ip}")
 
@@ -30,7 +32,6 @@ time.sleep(30)
 
 # 4️⃣ Upload & run setup.sh on EC2
 print("💻 Uploading and running setup.sh on EC2...")
-
 subprocess.run([
     "scp", "-o", "StrictHostKeyChecking=no",
     "-i", key_path, setup_script, f"{user}@{ec2_ip}:/home/ubuntu/"
@@ -52,17 +53,18 @@ build_dir = os.path.join(app_dir, "build")
 # 6️⃣ Upload React build to EC2
 print("📦 Uploading React build to EC2...")
 
-# Optional: remove old files first
+# Remove old files on EC2
 subprocess.run([
     "ssh", "-o", "StrictHostKeyChecking=no",
     "-i", key_path, f"{user}@{ec2_ip}", f"sudo rm -rf {remote_path}*"
 ], check=True)
 
-# Copy build folder contents
+# Upload build folder contents using rsync for reliability
 subprocess.run([
-    "scp", "-o", "StrictHostKeyChecking=no", "-r",
-    "-i", key_path, os.path.join(build_dir, "*"), f"{user}@{ec2_ip}:{remote_path}"
-], shell=True, check=True)  # shell=True needed for '*' expansion
+    "rsync", "-avz", "-e",
+    f"ssh -o StrictHostKeyChecking=no -i {key_path}",
+    f"{build_dir}/", f"{user}@{ec2_ip}:{remote_path}"
+], check=True)
 
 print("🚀 React app deployed successfully!")
 print(f"🌐 Access your web server at: http://{ec2_ip}")
