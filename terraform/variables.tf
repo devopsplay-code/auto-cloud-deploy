@@ -15,11 +15,11 @@ variable "private_subnet_cidr" {
 }
 
 variable "instance_type" {
-  default = "t2.micro"
+  default = "t3.micro"
 }
 
 variable "ami_id" {
-  default = "ami-0360c520857e3138f" // Ubuntu 24.04 for us-east-1
+  default = "ami-0a716d3f3b16d290c" // Ubuntu 24.04 for us-east-1
 }
 
 variable "key_name" {
