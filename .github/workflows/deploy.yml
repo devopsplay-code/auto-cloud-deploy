@@ -18,5 +18,10 @@ jobs:
         with:
           python-version: '3.9'
 
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: 1.7.6  # or the version you need
+
       - name: Run Deploy Script
         run: python3 scripts/deploy.py
