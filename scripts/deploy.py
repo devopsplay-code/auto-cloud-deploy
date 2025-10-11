@@ -72,5 +72,5 @@ subprocess.run([
     f"{build_dir}/", f"{user}@{ec2_ip}:{remote_path}"
 ], check=True)
 
-print("🚀 React app deployed successfully!")
+print("🚀✅ React app deployed successfully!")
 print(f"🌐 Access your web server at: http://{ec2_ip}")
