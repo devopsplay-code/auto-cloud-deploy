@@ -2,75 +2,100 @@ import subprocess
 import json
 import time
 import os
+import sys
 
-# Paths
+# -----------------------------------------------------------
+# 🗂️ PATH SETUP
+# -----------------------------------------------------------
 terraform_dir = "../terraform" if os.path.basename(os.getcwd()) == "scripts" else "terraform"
 app_dir = "../app" if os.path.basename(os.getcwd()) == "scripts" else "app"
-key_path = "../aws_auto.pem"
+key_path = "../aws_auto.pem" if os.path.basename(os.getcwd()) == "scripts" else "aws_auto.pem"
 setup_script = "setup.sh"
 user = "ubuntu"
 remote_path = "/var/www/html/"
 
-# 1️⃣ Terraform init & apply
+# -----------------------------------------------------------
+# 🪄 HELPER FUNCTION
+# -----------------------------------------------------------
+def run_cmd(cmd, cwd=None, check=True):
+    """Run a shell command safely with logs."""
+    print(f"▶️  Running: {' '.join(cmd)}")
+    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if result.returncode != 0 and check:
+        print(f"❌ ERROR: {result.stderr.strip()}")
+        sys.exit(result.returncode)
+    return result.stdout.strip()
+
+# -----------------------------------------------------------
+# 1️⃣ TERRAFORM INIT & APPLY
+# -----------------------------------------------------------
 print("🚀 Running Terraform...")
-subprocess.run(["terraform", "init"], cwd=terraform_dir, check=True)
-subprocess.run(["terraform", "apply", "-auto-approve"], cwd=terraform_dir, check=True)
+run_cmd(["terraform", "init"], cwd=terraform_dir)
+run_cmd(["terraform", "apply", "-auto-approve"], cwd=terraform_dir)
 
-# 2️⃣ Fetch EC2 Public IP safely
+# -----------------------------------------------------------
+# 2️⃣ FETCH EC2 PUBLIC IP SAFELY
+# -----------------------------------------------------------
 print("🔍 Fetching EC2 Public IP...")
-output = subprocess.check_output(["terraform", "output", "-json"], cwd=terraform_dir)
-output_str = output.decode("utf-8").strip()
+try:
+    output = run_cmd(["terraform", "output", "-json"], cwd=terraform_dir)
+    data = json.loads(output)
+    ec2_ip = data["instance_public_ip"]["value"]
+    print(f"✅ EC2 Instance IP: {ec2_ip}")
+except Exception as e:
+    print("❌ Failed to fetch EC2 IP:", e)
+    sys.exit(1)
 
-# Extract JSON only (ignore extra logs)
-start_idx = output_str.find("{")
-end_idx = output_str.rfind("}") + 1
-if start_idx == -1 or end_idx == -1:
-    raise Exception("Terraform output is not valid JSON")
-json_str = output_str[start_idx:end_idx]
-
-data = json.loads(json_str)
-ec2_ip = data["instance_public_ip"]["value"]
-print(f"✅ EC2 Instance IP: {ec2_ip}")
-
-# 3️⃣ Wait for EC2 to fully start
-print("🕐 Waiting 30 seconds for EC2 to be ready...")
+# -----------------------------------------------------------
+# 3️⃣ WAIT FOR EC2 TO BE READY
+# -----------------------------------------------------------
+print("🕐 Waiting 30 seconds for EC2 to boot up...")
 time.sleep(30)
 
-# 4️⃣ Upload & run setup.sh
+# -----------------------------------------------------------
+# 4️⃣ UPLOAD & RUN setup.sh ON EC2
+# -----------------------------------------------------------
 print("💻 Uploading and running setup.sh on EC2...")
-subprocess.run([
+run_cmd([
     "scp", "-o", "StrictHostKeyChecking=no",
     "-i", key_path, setup_script, f"{user}@{ec2_ip}:/home/ubuntu/"
-], check=True)
+])
 
-subprocess.run([
+run_cmd([
     "ssh", "-o", "StrictHostKeyChecking=no",
     "-i", key_path, f"{user}@{ec2_ip}", "bash setup.sh"
-], check=True)
+])
 
 print("🎉 EC2 setup complete!")
 
-# 5️⃣ Build React app
+# -----------------------------------------------------------
+# 5️⃣ BUILD REACT APP
+# -----------------------------------------------------------
 print("⚡ Building React app...")
-subprocess.run(["npm", "install"], cwd=app_dir, check=True)
-subprocess.run(["npm", "run", "build"], cwd=app_dir, check=True)
+run_cmd(["npm", "install"], cwd=app_dir)
+run_cmd(["npm", "run", "build"], cwd=app_dir)
 build_dir = os.path.join(app_dir, "build")
 
-# 6️⃣ Upload React build to EC2
+# -----------------------------------------------------------
+# 6️⃣ UPLOAD BUILD TO EC2
+# -----------------------------------------------------------
 print("📦 Uploading React build to EC2...")
 
 # Remove old files on EC2
-subprocess.run([
+run_cmd([
     "ssh", "-o", "StrictHostKeyChecking=no",
     "-i", key_path, f"{user}@{ec2_ip}", f"sudo rm -rf {remote_path}*"
-], check=True)
+])
 
-# Upload build folder using rsync for reliability
-subprocess.run([
+# Upload new build using rsync
+run_cmd([
     "rsync", "-avz", "-e",
     f"ssh -o StrictHostKeyChecking=no -i {key_path}",
     f"{build_dir}/", f"{user}@{ec2_ip}:{remote_path}"
-], check=True)
+])
 
+# -----------------------------------------------------------
+# ✅ DEPLOY COMPLETE
+# -----------------------------------------------------------
 print("🚀✅ React app deployed successfully!")
 print(f"🌐 Access your web server at: http://{ec2_ip}")
