@@ -6,6 +6,7 @@ Robust deploy script:
 - Finds SSH key automatically
 - Handles setup.sh path correctly (both local + CI)
 - Uses rsync (or scp fallback) for /var/www/html
+- Fixes SSH key permissions automatically (chmod 600)
 """
 import subprocess
 import json
@@ -99,10 +100,17 @@ def extract_ip_from_plain_output(text):
 # MAIN
 # ---------------------------
 def main():
+    # 🔑 Find SSH key
     key_path = find_ssh_key()
     if not key_path:
         die(f"SSH key not found. Checked: {', '.join(key_candidates)}")
     print(f"🔑 Using SSH key: {key_path}")
+
+    # 🔒 Fix permissions (chmod 600)
+    if os.name != "nt":  # skip Windows
+        print(f"🔒 Setting secure permissions for SSH key...")
+        os.chmod(key_path, 0o600)
+
     print(f"📄 Using setup script: {setup_script}")
 
     # 1️⃣ Terraform init + apply
