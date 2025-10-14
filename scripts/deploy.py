@@ -213,7 +213,7 @@ def main():
     # 🎯 Done
     # -------------------------------------------------
     print("🚀✅ React app deployed successfully!")
-    print(f"🌐 Access your web server at: http://{ec2_ip}")
+    print(f"🌐😄 Access your web server at: http://{ec2_ip}")
 
 # -------------------------------------------------
 # RUN SCRIPT
