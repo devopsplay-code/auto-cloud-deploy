@@ -184,7 +184,7 @@ def main():
         die(f"package.json not found in {app_dir}.")
     run_cmd(["npm", "install"], cwd=app_dir)
     run_cmd(["npm", "run", "build"], cwd=app_dir)
-    build_dir = os.path.join(app_dir, "build")
+    build_dir = os.path.join(app_dir, "dist")
     if not os.path.isdir(build_dir):
         die(f"Build directory missing at {build_dir}")
 
